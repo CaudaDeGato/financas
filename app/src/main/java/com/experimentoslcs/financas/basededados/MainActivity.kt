@@ -1,5 +1,7 @@
 package com.experimentoslcs.financas.basededados
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
@@ -46,7 +48,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             Tema {
                 // Barra de status na cor de destaque escolhida.
-                val cor = Destaque.toArgb()
+                val cor = animateColorAsState(Destaque, tween(350), label = "barra de status").value.toArgb()
                 val iconesEscuros = SobreDestaque != Color.White
                 SideEffect {
                     window.statusBarColor = cor
@@ -81,7 +83,11 @@ fun Raiz() {
         } catch (e: Exception) {
             "erro:" + e.message
         }
-        if (estado == null) runCatching { Backup.automaticoDoDia(ctx) }
+        if (estado == null) {
+            runCatching { Backup.automaticoDoDia(ctx) }
+            // Já deixa a lista de backups pronta para os Ajustes.
+            Backup.atualizar(ctx)
+        }
     }
     when {
         App.banco != null && estado == null -> TelaPrincipal()
@@ -97,6 +103,7 @@ private fun Pagina(titulo: String, conteudo: @Composable () -> Unit) {
         Column(
             Modifier
                 .fillMaxSize()
+                .deslizando(0, aoAbrir = true)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)

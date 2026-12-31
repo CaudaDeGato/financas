@@ -2,6 +2,9 @@
 
 package com.experimentoslcs.financas.basededados
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.animation.core.animateFloatAsState
 import android.app.DatePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -192,61 +195,63 @@ fun TelaLancar(editar: Lanc?, aoTerminar: () -> Unit) {
                     }
                 }
                 HorizontalDivider(color = Linha, thickness = 1.dp)
-                if (tipo == "gasto") {
-                    Campo("Forma de pagamento") {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            formas.forEach { f -> Chip(f.nome, cor(f.cor), formaId == f.id) { formaId = f.id } }
+                Column(Modifier.deslizando(TIPOS.indexOf(tipo))) {
+                    if (tipo == "gasto") {
+                        Campo("Forma de pagamento") {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                formas.forEach { f -> Chip(f.nome, cor(f.cor), formaId == f.id) { formaId = f.id } }
+                            }
                         }
-                    }
-                    Campo("Subcategoria") {
-                        val s = subs.firstOrNull { it.id == subId }
-                        val c = catsGasto.firstOrNull { it.id == s?.categoriaId }
-                        Escolha(s?.nome ?: "Escolher", vazio = s == null) { escolherSub = true }
-                        if (c != null) {
-                            Spacer(Modifier.height(6.dp))
-                            Selo(c.nome, cor(c.cor))
+                        Campo("Subcategoria") {
+                            val s = subs.firstOrNull { it.id == subId }
+                            val c = catsGasto.firstOrNull { it.id == s?.categoriaId }
+                            Escolha(s?.nome ?: "Escolher", vazio = s == null) { escolherSub = true }
+                            if (c != null) {
+                                Spacer(Modifier.height(6.dp))
+                                Selo(c.nome, cor(c.cor))
+                            }
                         }
-                    }
-                    Row {
-                        Campo("Parcela", Modifier.weight(1f), ultimo = true) {
-                            Entrada(parcela, { parcela = it.filter(Char::isDigit).take(2) }, "—", KeyboardOptions(keyboardType = KeyboardType.Number))
+                        Row {
+                            Campo("Parcela", Modifier.weight(1f), ultimo = true) {
+                                Entrada(parcela, { parcela = it.filter(Char::isDigit).take(2) }, "—", KeyboardOptions(keyboardType = KeyboardType.Number))
+                            }
+                            Spacer(Modifier.width(16.dp))
+                            Campo("De", Modifier.weight(1f), ultimo = true) {
+                                Entrada(de, { de = it.filter(Char::isDigit).take(2) }, "—", KeyboardOptions(keyboardType = KeyboardType.Number))
+                            }
                         }
-                        Spacer(Modifier.width(16.dp))
-                        Campo("De", Modifier.weight(1f), ultimo = true) {
-                            Entrada(de, { de = it.filter(Char::isDigit).take(2) }, "—", KeyboardOptions(keyboardType = KeyboardType.Number))
+                        HorizontalDivider(color = Linha, thickness = 1.dp)
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp)
+                        ) {
+                            Marca("Assinatura", assinatura, Modifier.weight(1f)) { assinatura = it }
+                            Marca("Fixo", fixo, Modifier.weight(1f)) { fixo = it }
+                            Marca("Supérfluo", superfluo, Modifier.weight(1f)) { superfluo = it }
                         }
-                    }
-                    HorizontalDivider(color = Linha, thickness = 1.dp)
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp)
-                    ) {
-                        Marca("Assinatura", assinatura, Modifier.weight(1f)) { assinatura = it }
-                        Marca("Fixo", fixo, Modifier.weight(1f)) { fixo = it }
-                        Marca("Supérfluo", superfluo, Modifier.weight(1f)) { superfluo = it }
-                    }
-                } else if (tipo == "investimento") {
-                    Campo("Movimento") {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("deposito", "resgate").forEach { m -> Chip(nomeMovimento(m), CorInvestimento, movimento == m) { movimento = m } }
+                    } else if (tipo == "investimento") {
+                        Campo("Movimento") {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("deposito", "resgate").forEach { m -> Chip(nomeMovimento(m), CorInvestimento, movimento == m) { movimento = m } }
+                            }
                         }
-                    }
-                    Campo("Cofrinho") {
-                        val nome = opcoesCaixinha.firstOrNull { it.first == caixinhaId }?.second
-                        Escolha(nome ?: "Escolher", vazio = nome == null) { escolherCaixinha = true }
-                    }
-                    Campo("Observação", ultimo = true) {
-                        Entrada(obs, { obs = it }, teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
-                    }
-                } else {
-                    Campo("Categoria") {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            catsGanho.forEach { c -> Chip(c.nome, cor(c.cor), catGanho == c.id) { catGanho = c.id } }
+                        Campo("Cofrinho") {
+                            val nome = opcoesCaixinha.firstOrNull { it.first == caixinhaId }?.second
+                            Escolha(nome ?: "Escolher", vazio = nome == null) { escolherCaixinha = true }
                         }
-                    }
-                    Campo("Observação", ultimo = true) {
-                        Entrada(obs, { obs = it }, teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+                        Campo("Observação", ultimo = true) {
+                            Entrada(obs, { obs = it }, teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+                        }
+                    } else {
+                        Campo("Categoria") {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                catsGanho.forEach { c -> Chip(c.nome, cor(c.cor), catGanho == c.id) { catGanho = c.id } }
+                            }
+                        }
+                        Campo("Observação", ultimo = true) {
+                            Entrada(obs, { obs = it }, teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+                        }
                     }
                 }
             }
@@ -270,18 +275,18 @@ fun TelaLancar(editar: Lanc?, aoTerminar: () -> Unit) {
         }
     }
 
-    if (escolherMes) FolhaMes(mes, anosParaLancar(editar), { escolherMes = false }) { mesEscolhido = it.takeIf { m -> m != YearMonth.from(data) } }
+    Enquanto(escolherMes) { FolhaMes(mes, anosParaLancar(editar), { escolherMes = false }) { mesEscolhido = it.takeIf { m -> m != YearMonth.from(data) } } }
 
-    if (escolherCaixinha) Folha({ escolherCaixinha = false }, "Cofrinho", "Para criar outro, abra a aba Metas › Cofrinhos.") {
+    Enquanto(escolherCaixinha) { Folha({ escolherCaixinha = false }, "Cofrinho", "Para criar outro, abra a aba Metas › Cofrinhos.") {
         opcoesCaixinha.forEach { (id, nome) ->
             Opcao(nome, id == caixinhaId) {
                 caixinhaId = id
                 escolherCaixinha = false
             }
         }
-    }
+    } }
 
-    if (repetido) Folha(
+    Enquanto(repetido) { Folha(
         { repetido = false }, "Parece repetido",
         "Já existe um ${nomeTipo(tipo).lowercase()} de ${Dinheiro.txt(valor ?: 0)} em ${data.format(FmtData)}. Salvar mesmo assim?"
     ) {
@@ -293,9 +298,9 @@ fun TelaLancar(editar: Lanc?, aoTerminar: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             Botao("Cancelar", estilo = Estilo.Claro) { repetido = false }
         }
-    }
+    } }
 
-    salvo?.let { s ->
+    Enquanto(salvo) { s ->
         Folha({ salvo = null }, "Gasto salvo", "${s.nome} · ${Dinheiro.txt(s.valor)} · ${nomeMes(s.mes)}") {
             Column(Modifier.padding(horizontal = 18.dp)) {
                 s.linhas.forEach { ConteudoMeta(it) }
@@ -305,12 +310,12 @@ fun TelaLancar(editar: Lanc?, aoTerminar: () -> Unit) {
         }
     }
 
-    if (escolherSub) FolhaSubcategoria(banco, subId, { escolherSub = false }, editar?.subId) {
+    Enquanto(escolherSub) { FolhaSubcategoria(banco, subId, { escolherSub = false }, editar?.subId) {
         subId = it
         escolherSub = false
-    }
+    } }
 
-    if (confirmarApagar && editar != null) {
+    if (editar != null) Enquanto(confirmarApagar) {
         Folha({ confirmarApagar = false }, "Apagar lançamento?", "\"${editar.descricao}\" de ${Dinheiro.txt(editar.valor)} será apagado do banco.") {
             Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 4.dp)) {
                 Botao("Apagar", cor = Vermelho) {
@@ -359,6 +364,7 @@ private fun tetosDepoisDeSalvar(banco: Banco, l: Lanc): Salvo? {
 /** Caixa de marcar com rótulo (Assinatura, Fixo, Supérfluo), desenhada pelo app. */
 @Composable
 private fun Marca(rotulo: String, marcada: Boolean, modifier: Modifier, aoMudar: (Boolean) -> Unit) {
+    val forca by animateFloatAsState(if (marcada) 1f else 0f, Ritmo.cor(), label = "caixa de marcar")
     Row(
         modifier
             .clip(RoundedCornerShape(8.dp))
@@ -370,11 +376,17 @@ private fun Marca(rotulo: String, marcada: Boolean, modifier: Modifier, aoMudar:
             Modifier
                 .size(22.dp)
                 .clip(RoundedCornerShape(5.dp))
-                .background(if (marcada) Destaque else Cartao)
-                .border(2.dp, if (marcada) Destaque else Suave, RoundedCornerShape(5.dp)),
+                .background(lerp(Cartao, Destaque, forca))
+                .border(2.dp, lerp(Suave, Destaque, forca), RoundedCornerShape(5.dp)),
             contentAlignment = Alignment.Center
         ) {
-            if (marcada) Text("✓", color = SobreDestaque, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            if (forca > 0f) Text(
+                "✓", color = SobreDestaque, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = forca
+                    scaleY = forca
+                }
+            )
         }
         Spacer(Modifier.width(8.dp))
         Text(rotulo, color = Texto, fontSize = 15.sp, maxLines = 1)

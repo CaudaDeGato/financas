@@ -1,5 +1,11 @@
 package com.experimentoslcs.financas.basededados
 
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -70,16 +76,18 @@ fun TelaIndicadores(mes: YearMonth, aoMudarMes: (YearMonth) -> Unit, detalhe: Lo
             Seletor(listOf("mes" to "Mês", "ano" to "Ano ${mes.year}"), aba, { Destaque }) { aba = it }
             Spacer(Modifier.height(12.dp))
             AvisoDoAno(banco, mes.year)
-            if (aba == "mes") {
-                NavegaMes(mes, aoMudarMes) { escolherMes = true }
-                Spacer(Modifier.height(12.dp))
-                AbaMes(banco, mes, cats, formas) { aoDetalhe(it) }
-            } else {
-                AbaAno(banco, cats, mes.year)
+            Column(Modifier.deslizando(if (aba == "mes") 0 else 1)) {
+                if (aba == "mes") {
+                    NavegaMes(mes, aoMudarMes) { escolherMes = true }
+                    Spacer(Modifier.height(12.dp))
+                    Column(Modifier.deslizando(mes)) { AbaMes(banco, mes, cats, formas) { aoDetalhe(it) } }
+                } else {
+                    Column(Modifier.deslizando(mes.year)) { AbaAno(banco, cats, mes.year) }
+                }
             }
         }
     }
-    if (escolherMes) FolhaMes(mes, anosDoApp(), { escolherMes = false }, aoMudarMes)
+    Enquanto(escolherMes) { FolhaMes(mes, anosDoApp(), { escolherMes = false }, aoMudarMes) }
 }
 
 /**
@@ -94,7 +102,7 @@ private fun Resumo(banco: Banco, rotulo: String, mes: YearMonth, anterior: Long,
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Leve).padding(vertical = 8.dp)) {
         Text(rotulo, fontSize = 12.sp, color = Suave, modifier = Modifier.padding(horizontal = 10.dp))
         Text(
-            Dinheiro.txt(saldo), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = if (saldo < 0) Vermelho else VerdeBom,
+            Dinheiro.txt(contando(saldo)), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = if (saldo < 0) Vermelho else VerdeBom,
             modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 1.dp)
         )
         val antes = if (mostrarAntes) avisoDeAntes(mes, anterior, informado) else null
@@ -125,7 +133,7 @@ private fun Resumo(banco: Banco, rotulo: String, mes: YearMonth, anterior: Long,
         Kpi("Gasto", Dinheiro.txt(t.gasto), Modifier.weight(1f), CorGasto)
     }
     if (t.depositado > 0) Kpi("Guardado", Dinheiro.txt(t.depositado), Modifier.fillMaxWidth(), CorInvestimento)
-    if (editar) FolhaSaldoDaConta(banco, mes.year) { editar = false }
+    Enquanto(editar) { FolhaSaldoDaConta(banco, mes.year) { editar = false } }
 }
 
 // ---------------- Aba Mês ----------------
@@ -434,17 +442,19 @@ private fun AbaAno(banco: Banco, cats: Map<Long, Categoria>, qual: Int) {
             return@Secao
         }
         val maximo = maxOf(rec.max(), gas.max(), 1L)
+        val barras = crescer(rec.asList() + gas.asList())
         Canvas(
             Modifier
                 .fillMaxWidth()
                 .height(140.dp)
+                .then(barras.modifier)
         ) {
             val grupo = size.width / 12f
             val barra = grupo * 0.32f
             for (i in 0 until 12) {
                 val x = grupo * i + grupo * 0.16f
-                val hr = size.height * rec[i] / maximo
-                val hg = size.height * gas[i] / maximo
+                val hr = size.height * rec[i] / maximo * barras.parte
+                val hg = size.height * gas[i] / maximo * barras.parte
                 drawRect(CorGanho, Offset(x, size.height - hr), Size(barra, hr))
                 drawRect(CorGasto, Offset(x + barra + 2f, size.height - hg), Size(barra, hg))
             }
@@ -502,10 +512,14 @@ private fun CategoriasNoAno(gastos: List<Lanc>, cats: Map<Long, Categoria>) {
         Spacer(Modifier.height(12.dp))
         if (modo == "mapa") MapaDeCalor(ordem.map { it.key }, porMes, { cats[it]?.nome ?: "Sem categoria" }, corDe, sel) { sel = if (sel == it) null else it }
         else {
+            val barras = crescer(porMes.asList())
+            // Categoria escolhida em cor cheia; as outras quase somem.
+            val apagada by animateFloatAsState(if (sel == null) 1f else 0.18f, Ritmo.cor(), label = "apagada")
             Canvas(
                 Modifier
                     .fillMaxWidth()
                     .height(150.dp)
+                    .then(barras.modifier)
             ) {
                 val grupo = size.width / 12f
                 val barra = grupo * 0.6f
@@ -514,9 +528,9 @@ private fun CategoriasNoAno(gastos: List<Lanc>, cats: Map<Long, Categoria>) {
                     ordem.forEach { (id, _) ->
                         val valor = porMes[m][id] ?: 0L
                         if (valor > 0) {
-                            val h = size.height * valor / maximo
+                            val h = size.height * valor / maximo * barras.parte
                             topo -= h
-                            val a = if (sel == null || sel == id) 1f else 0.18f
+                            val a = if (sel == id) 1f else apagada
                             drawRect(corDe(id), Offset(grupo * m + grupo * 0.2f, topo), Size(barra, h), alpha = a)
                         }
                     }
@@ -548,7 +562,7 @@ private fun CategoriasNoAno(gastos: List<Lanc>, cats: Map<Long, Categoria>) {
                     textAlign = TextAlign.End, modifier = Modifier.width(22.dp)
                 )
             }
-            if (ativo) {
+            AnimatedVisibility(ativo, enter = expandVertically(Ritmo.lugar()) + fadeIn(Ritmo.lugar()), exit = shrinkVertically(Ritmo.lugar()) + fadeOut(Ritmo.cor())) {
                 Column(Modifier.padding(start = 20.dp, end = 4.dp, bottom = 6.dp)) {
                     for (m in 0 until 12) {
                         val x = porMes[m][id] ?: 0L
@@ -587,6 +601,7 @@ private fun Duas(rotA: String, a: Long, corA: Color, rotB: String, b: Long, corB
             .fillMaxWidth()
             .height(14.dp)
             .clip(RoundedCornerShape(7.dp))
+            .abrindo(a to b)
     ) {
         if (a > 0) Box(
             Modifier

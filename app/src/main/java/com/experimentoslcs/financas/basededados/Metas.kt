@@ -42,7 +42,7 @@ fun TelaMetas(mes: YearMonth, aoMudarMes: (YearMonth) -> Unit) {
     PaginaComAno(mes, aoMudarMes, mostrarAno = parte == "metas") {
         Seletor(listOf("metas" to "🎯 Metas", "caixinhas" to "🐷 Cofrinhos"), parte, { Destaque }) { parte = it }
         Spacer(Modifier.height(12.dp))
-        if (parte == "metas") ParteMetas(banco, mes, aoMudarMes) else ParteCaixinhas(banco)
+        Column(Modifier.deslizando(if (parte == "metas") 0 else 1)) { if (parte == "metas") ParteMetas(banco, mes, aoMudarMes) else ParteCaixinhas(banco) }
     }
 }
 
@@ -138,51 +138,55 @@ private fun ParteMetas(banco: Banco, mes: YearMonth, aoMudarMes: (YearMonth) -> 
     AvisoDoAno(banco, mes.year)
     NavegaMes(mes, aoMudarMes) { escolherMes = true }
     Spacer(Modifier.height(12.dp))
-    Secao("Resumo das metas") {
-        if (m.linhas.isEmpty()) Vazio("Nenhuma meta neste mês. Comece por um teto para a categoria em que você mais gasta.")
-        else TopoMetas(m)
-    }
-
-    GRUPOS_METAS.forEach { (titulo, tipos) ->
-        val linhas = m.porTipo(*tipos.toTypedArray()).sortedBy { tipos.indexOf(it.meta.tipo) }
-        if (linhas.isNotEmpty()) {
-            TituloGrupo(titulo)
-            CartaoLista(linhas, { editando = it.meta }) { ConteudoMeta(it) }
+    Column(Modifier.deslizando(mes)) {
+        Secao("Resumo das metas") {
+            if (m.linhas.isEmpty()) Vazio("Nenhuma meta neste mês. Comece por um teto para a categoria em que você mais gasta.")
+            else TopoMetas(m)
         }
-    }
-    Spacer(Modifier.height(12.dp))
-    MetasDoAnoNovo(banco, mes.year)
-    Botao("+ Nova meta") { escolherTipo = true }
 
-    // Emprestar só faz sentido com dois tetos de categoria no mês.
-    if (m.porTipo("categoria").size > 1 || m.emprestimos.isNotEmpty()) {
-        TituloGrupo("Emprestar teto")
-        Nota("O valor sai do teto de uma categoria e entra no de outra só neste mês. O teto do mês não muda.", Modifier.padding(start = 2.dp, end = 2.dp, bottom = 10.dp))
-        if (m.emprestimos.isNotEmpty()) {
-            CartaoLista(m.emprestimos, { emprestimo = it.e }) { e ->
-                Column(Modifier.padding(vertical = 11.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${e.de} para ${e.para}", Modifier.weight(1f).padding(end = 8.dp), fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        Text(Dinheiro.txt(e.valeu), fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                    }
-                    if (e.aviso != null) Text(
-                        e.aviso, fontSize = 13.sp, color = AmareloTexto,
-                        modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(8.dp)).background(AmareloFundo).padding(horizontal = 10.dp, vertical = 6.dp)
-                    )
-                }
+        GRUPOS_METAS.forEach { (titulo, tipos) ->
+            val linhas = m.porTipo(*tipos.toTypedArray()).sortedBy { tipos.indexOf(it.meta.tipo) }
+            if (linhas.isNotEmpty()) {
+                TituloGrupo(titulo)
+                CartaoLista(linhas, { editando = it.meta }) { ConteudoMeta(it) }
             }
-            Spacer(Modifier.height(8.dp))
         }
-        Botao("Emprestar teto", estilo = Estilo.Claro) { emprestimo = Emprestimo(0, mes, 0, 0, 0) }
+        Spacer(Modifier.height(12.dp))
+        MetasDoAnoNovo(banco, mes.year)
+        Botao("+ Nova meta") { escolherTipo = true }
+
+        // Emprestar só faz sentido com dois tetos de categoria no mês.
+        if (m.porTipo("categoria").size > 1 || m.emprestimos.isNotEmpty()) {
+            TituloGrupo("Emprestar teto")
+            Nota("O valor sai do teto de uma categoria e entra no de outra só neste mês. O teto do mês não muda.", Modifier.padding(start = 2.dp, end = 2.dp, bottom = 10.dp))
+            if (m.emprestimos.isNotEmpty()) {
+                CartaoLista(m.emprestimos, { emprestimo = it.e }) { e ->
+                    Column(Modifier.padding(vertical = 11.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("${e.de} para ${e.para}", Modifier.weight(1f).padding(end = 8.dp), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            Text(Dinheiro.txt(e.valeu), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        }
+                        if (e.aviso != null) Text(
+                            e.aviso, fontSize = 13.sp, color = AmareloTexto,
+                            modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(8.dp)).background(AmareloFundo).padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            Botao("Emprestar teto", estilo = Estilo.Claro) { emprestimo = Emprestimo(0, mes, 0, 0, 0) }
+        }
     }
 
-    if (escolherMes) FolhaMes(mes, anosDoApp(), { escolherMes = false }, aoMudarMes)
-    if (escolherTipo) FolhaNovaMeta(banco, mes.year, { escolherTipo = false }) {
-        escolherTipo = false
-        editando = it
+    Enquanto(escolherMes) { FolhaMes(mes, anosDoApp(), { escolherMes = false }, aoMudarMes) }
+    Enquanto(escolherTipo) {
+        FolhaNovaMeta(banco, mes.year, { escolherTipo = false }) {
+            escolherTipo = false
+            editando = it
+        }
     }
-    editando?.let { EditorMeta(banco, it, mes) { editando = null } }
-    emprestimo?.let { EditorEmprestimo(banco, it, m) { emprestimo = null } }
+    Enquanto(editando) { EditorMeta(banco, it, mes) { editando = null } }
+    Enquanto(emprestimo) { EditorEmprestimo(banco, it, m) { emprestimo = null } }
 }
 
 /** Uma opção da folha "Nova meta", com explicação embaixo. */
@@ -369,7 +373,7 @@ private fun ParteCaixinhas(banco: Banco) {
     var editando by remember { mutableStateOf<SaldoCaixinha?>(null) }
     var nova by remember { mutableStateOf(false) }
     Secao("Total nos cofrinhos", "Saldo inicial mais depósitos, menos resgates, até ${MESES[r.ate.monthValue - 1].lowercase()}.") {
-        Text(Dinheiro.txt(r.total), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = CorInvestimento)
+        Text(Dinheiro.txt(contando(r.total)), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = CorInvestimento)
     }
     r.ativas.forEach { s -> CartaoCaixinha(s) { editando = s } }
     Botao("+ Novo cofrinho", Modifier.padding(top = 2.dp)) { nova = true }
@@ -383,8 +387,8 @@ private fun ParteCaixinhas(banco: Banco) {
             }
         }
     }
-    if (nova) EditorCaixinha(banco, Caixinha(nome = ""), r) { nova = false }
-    editando?.let { EditorCaixinha(banco, it.x, r) { editando = null } }
+    Enquanto(nova) { EditorCaixinha(banco, Caixinha(nome = ""), r) { nova = false } }
+    Enquanto(editando) { EditorCaixinha(banco, it.x, r) { editando = null } }
 }
 
 @Composable

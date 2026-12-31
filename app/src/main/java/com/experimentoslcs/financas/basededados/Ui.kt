@@ -2,6 +2,18 @@
 
 package com.experimentoslcs.financas.basededados
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.AnimatedVisibility
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
@@ -153,19 +165,20 @@ fun Tema(conteudo: @Composable () -> Unit) {
         surfaceContainerLow = Cartao, surfaceContainer = Cartao, surfaceContainerHigh = Cartao
     )
     MaterialTheme(colorScheme = esquema, typography = tipografia) {
-        Surface(color = Fundo, contentColor = Texto, content = conteudo)
+        Surface(color = Fundo, contentColor = Texto) { TrocaSuave(conteudo) }
     }
 }
 
 // ---------- Componentes ----------
 
-/** Barra do topo na cor de destaque, com voltar à esquerda (opcional), título e botão à direita. */
+/** Barra do topo na cor de destaque, com voltar à esquerda (opcional), título e botão à direita. [lugar]: a posição da tela no app, para o título entrar do mesmo lado que ela. */
 @Composable
-fun Cabecalho(titulo: String, sub: String? = null, botao: String? = null, voltar: (() -> Unit)? = null, aoBotao: () -> Unit = {}) {
+fun Cabecalho(titulo: String, sub: String? = null, botao: String? = null, lugar: Int = 0, voltar: (() -> Unit)? = null, aoBotao: () -> Unit = {}) {
     Row(
         Modifier
             .fillMaxWidth()
             .background(Destaque)
+            .deslizando(lugar)
             .padding(start = if (voltar != null) 8.dp else 18.dp, end = 18.dp, top = 16.dp, bottom = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -203,25 +216,32 @@ fun Cabecalho(titulo: String, sub: String? = null, botao: String? = null, voltar
 /** Seletor em pílula (💸 Gasto | 💰 Ganho | 🐷 Investimento), com a cor do item ativo. */
 @Composable
 fun Seletor(opcoes: List<Pair<String, String>>, sel: String, corAtiva: (String) -> Color, aoEscolher: (String) -> Unit) {
+    // A pílula cheia corre até a opção tocada.
+    val lugar by animateFloatAsState(opcoes.indexOfFirst { it.first == sel }.coerceAtLeast(0).toFloat(), Ritmo.lugar(), label = "seletor")
+    val cheia by animateColorAsState(corAtiva(sel), Ritmo.cor(), label = "cor do seletor")
     Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(Tinta)
             .padding(4.dp)
+            .drawBehind {
+                val largura = size.width / opcoes.size
+                drawRoundRect(cheia, Offset(largura * lugar, 0f), Size(largura, size.height), CornerRadius(9.dp.toPx()))
+            }
     ) {
         opcoes.forEach { (chave, rotulo) ->
             val ativo = chave == sel
+            val tinta by animateColorAsState(if (ativo) sobre(corAtiva(chave)) else Suave, Ritmo.cor(), label = "texto do seletor")
             Box(
                 Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(9.dp))
-                    .background(if (ativo) corAtiva(chave) else Color.Transparent)
                     .clickable { aoEscolher(chave) }
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(rotulo, color = if (ativo) sobre(corAtiva(chave)) else Suave, fontSize = if (opcoes.size > 2) 13.sp else 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                Text(rotulo, color = tinta, fontSize = if (opcoes.size > 2) 13.sp else 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             }
         }
     }
@@ -231,15 +251,18 @@ fun Seletor(opcoes: List<Pair<String, String>>, sel: String, corAtiva: (String) 
 @Composable
 fun Chip(texto: String, c: Color, sel: Boolean, aoTocar: () -> Unit) {
     val forma = RoundedCornerShape(16.dp)
+    val fundo by animateColorAsState(if (sel) c else Cartao, Ritmo.cor(), label = "opção")
+    val contorno by animateColorAsState(if (sel) c else Linha, Ritmo.cor(), label = "contorno")
+    val tinta by animateColorAsState(if (sel) Color.White else Suave, Ritmo.cor(), label = "texto da opção")
     Box(
         Modifier
             .clip(forma)
-            .background(if (sel) c else Cartao)
-            .then(if (sel) Modifier else Modifier.border(1.5.dp, Linha, forma))
+            .background(fundo)
+            .border(1.5.dp, contorno, forma)
             .clickable(onClick = aoTocar)
             .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
-        Text(texto, color = if (sel) Color.White else Suave, fontSize = 14.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium)
+        Text(texto, color = tinta, fontSize = 14.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium)
     }
 }
 
@@ -258,13 +281,14 @@ fun Selo(texto: String, c: Color) {
 /** Cartão branco arredondado, com faixa colorida à esquerda (cor do tipo). */
 @Composable
 fun CartaoFaixa(faixa: Color?, interno: PaddingValues = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp), conteudo: @Composable ColumnScope.() -> Unit) {
+    val corFaixa by animateColorAsState(faixa ?: Color.Transparent, Ritmo.cor(), label = "faixa")
     // Faixa desenhada no fundo (sem medida intrínseca, que cortava caixas de marcar).
     Column(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(Cartao)
-            .then(if (faixa != null) Modifier.drawBehind { drawRect(faixa, size = Size(5.dp.toPx(), size.height)) } else Modifier)
+            .then(if (faixa != null) Modifier.drawBehind { drawRect(corFaixa, size = Size(5.dp.toPx(), size.height)) } else Modifier)
             .padding(start = if (faixa != null) 5.dp else 0.dp)
             .padding(interno),
         content = conteudo
@@ -353,7 +377,7 @@ fun Escolha(texto: String, vazio: Boolean = false, aoTocar: () -> Unit) {
 
 /** Caixa branca de filtro (ex.: mês da lista). */
 @Composable
-fun CaixaEscolha(texto: String, aoTocar: () -> Unit) {
+fun CaixaEscolha(texto: String, noTexto: Modifier = Modifier, aoTocar: () -> Unit) {
     val forma = RoundedCornerShape(10.dp)
     Row(
         Modifier
@@ -365,7 +389,7 @@ fun CaixaEscolha(texto: String, aoTocar: () -> Unit) {
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(texto, Modifier.weight(1f), fontSize = 16.sp)
+        Text(texto, Modifier.weight(1f).then(noTexto), fontSize = 16.sp)
         Text("▾", color = Suave, fontSize = 14.sp)
     }
 }
@@ -376,7 +400,7 @@ fun NavegaMes(mes: YearMonth, aoMudar: (YearMonth) -> Unit, aoAbrir: () -> Unit)
     val anos = anosDoApp()
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         SetaMes("‹", "Mês anterior", mes > YearMonth.of(anos.first, 1)) { aoMudar(mes.minusMonths(1)) }
-        Box(Modifier.weight(1f)) { CaixaEscolha(nomeMes(mes), aoAbrir) }
+        Box(Modifier.weight(1f)) { CaixaEscolha(nomeMes(mes), Modifier.deslizando(mes), aoAbrir) }
         SetaMes("›", "Próximo mês", mes < YearMonth.of(anos.last, 12)) { aoMudar(mes.plusMonths(1)) }
     }
 }
@@ -404,6 +428,11 @@ fun Botao(
     aoTocar: () -> Unit
 ) {
     val forma = RoundedCornerShape(12.dp)
+    // Afunda um pouco enquanto está apertado; apagado e aceso aos poucos.
+    val toque = remember { MutableInteractionSource() }
+    val apertado by toque.collectIsPressedAsState()
+    val escala by animateFloatAsState(if (apertado) 0.97f else 1f, Ritmo.cor(), label = "botão")
+    val forca by animateFloatAsState(if (ativo) 1f else 0.5f, Ritmo.cor(), label = "botão ativo")
     val fundo = when (estilo) {
         Estilo.Principal -> cor
         Estilo.Claro -> Neutro
@@ -417,11 +446,15 @@ fun Botao(
     Box(
         modifier
             .fillMaxWidth()
-            .alpha(if (ativo) 1f else 0.5f)
+            .graphicsLayer {
+                scaleX = escala
+                scaleY = escala
+                alpha = forca
+            }
             .clip(forma)
             .background(fundo)
             .then(if (estilo == Estilo.Perigo) Modifier.border(1.5.dp, Vermelho, forma) else Modifier)
-            .clickable(enabled = ativo, onClick = aoTocar)
+            .clickable(toque, LocalIndication.current, enabled = ativo, onClick = aoTocar)
             .padding(horizontal = if (aEsquerda) 18.dp else 15.dp, vertical = 15.dp),
         contentAlignment = if (aEsquerda) Alignment.CenterStart else Alignment.Center
     ) {
@@ -432,9 +465,10 @@ fun Botao(
 /** Folha que sobe de baixo (menu, listas de escolha, confirmações). */
 @Composable
 fun Folha(aoFechar: () -> Unit, titulo: String? = null, sub: String? = null, conteudo: @Composable ColumnScope.() -> Unit) {
+    val folha = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = aoFechar,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = folha,
         containerColor = Cartao,
         contentColor = Texto,
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
@@ -443,6 +477,7 @@ fun Folha(aoFechar: () -> Unit, titulo: String? = null, sub: String? = null, con
         Column(
             Modifier
                 .fillMaxWidth()
+                .descendoAoSair(folha)
                 .fechaTecladoAoTocarFora()
                 .verticalScroll(rememberScrollState())
                 .padding(top = 20.dp, bottom = 22.dp)
@@ -558,13 +593,14 @@ fun Rosca(fatias: List<Fatia>, vazio: String, aoTocar: ((Fatia) -> Unit)? = null
     }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(contentAlignment = Alignment.Center) {
-            Canvas(Modifier.size(144.dp)) {
+            val anel = crescer(fatias)
+            Canvas(Modifier.size(144.dp).then(anel.modifier)) {
                 val grossura = 20.dp.toPx()
                 val lado = size.minDimension - grossura
                 val canto = (size.minDimension - lado) / 2
                 var inicio = -90f
                 fatias.filter { it.valor > 0 }.forEach { f ->
-                    val arco = 360f * f.valor / total
+                    val arco = 360f * f.valor / total * anel.parte
                     drawArc(
                         color = cor(f.cor), startAngle = inicio, sweepAngle = arco, useCenter = false,
                         topLeft = Offset(canto, canto), size = Size(lado, lado), style = Stroke(grossura)
@@ -604,10 +640,8 @@ fun Rosca(fatias: List<Fatia>, vazio: String, aoTocar: ((Fatia) -> Unit)? = null
 /** Barra de uma meta: quanto do teto já foi (ou quanto do mínimo já chegou). */
 @Composable
 fun BarraMeta(fracao: Double, c: Color) = Box(
-    Modifier.fillMaxWidth().height(9.dp).clip(CircleShape).background(Neutro)
-) {
-    if (fracao > 0) Box(Modifier.fillMaxWidth(fracao.coerceIn(0.03, 1.0).toFloat()).fillMaxHeight().clip(CircleShape).background(c))
-}
+    Modifier.fillMaxWidth().height(9.dp).clip(CircleShape).background(Neutro).enchendo(fracao, c)
+)
 
 /** Parte que abre e fecha ao tocar, com a setinha das categorias. */
 @Composable
@@ -618,9 +652,18 @@ fun Dobra(titulo: String, conteudo: @Composable ColumnScope.() -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(titulo, Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = DestaqueTexto)
-        Text(if (aberta) "▴" else "▾", fontSize = 16.sp, color = if (aberta) DestaqueTexto else Suave)
+        Setinha(aberta, if (aberta) DestaqueTexto else Suave)
     }
-    if (aberta) Column(content = conteudo)
+    AnimatedVisibility(aberta, enter = expandVertically(Ritmo.lugar()) + fadeIn(Ritmo.lugar()), exit = shrinkVertically(Ritmo.lugar()) + fadeOut(Ritmo.cor())) {
+        Column(content = conteudo)
+    }
+}
+
+/** A setinha do que abre e fecha: gira ao mudar. */
+@Composable
+fun Setinha(aberta: Boolean, c: Color) {
+    val giro by animateFloatAsState(if (aberta) 180f else 0f, Ritmo.lugar(), label = "setinha")
+    Text("▾", fontSize = 16.sp, color = c, modifier = Modifier.graphicsLayer { rotationZ = giro })
 }
 
 @Composable

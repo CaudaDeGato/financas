@@ -1,5 +1,11 @@
 package com.experimentoslcs.financas.basededados
 
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -67,15 +73,16 @@ fun AvisoDoAno(banco: Banco, ano: Int) {
     val momento = Anos.momento(ano) ?: return
     val aberto = Anos.aberto(ano)
     var editarSaldo by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(14.dp)).background(if (aberto) Cartao else VermelhoAviso)) {
+    val fundo by animateColorAsState(if (aberto) Cartao else VermelhoAviso, Ritmo.lugar(), label = "aviso do ano")
+    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(14.dp)).background(fundo)) {
         Row(
             Modifier.fillMaxWidth().clickable { Anos.abrir(ctx, ano, !aberto) }.padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("📅 " + tituloDoAviso(ano, momento), Modifier.weight(1f), fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = if (aberto) DestaqueTexto else Color.White)
-            Text(if (aberto) "▴" else "▾", fontSize = 16.sp, color = if (aberto) DestaqueTexto else Color.White)
+            Setinha(aberto, if (aberto) DestaqueTexto else Color.White)
         }
-        if (aberto) Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
+        AnimatedVisibility(aberto, enter = expandVertically(Ritmo.lugar()) + fadeIn(Ritmo.lugar()), exit = shrinkVertically(Ritmo.lugar()) + fadeOut(Ritmo.cor())) { Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
             Text(aberturaDoAviso(ano, momento), fontSize = 14.sp)
 
             Parte("Para configurar")
@@ -92,9 +99,9 @@ fun AvisoDoAno(banco: Banco, ano: Int) {
                 Spacer(Modifier.height(12.dp))
                 Botao("Entendi, não mostrar mais", estilo = Estilo.Claro) { Anos.dispensar(ctx, ano) }
             }
-        }
+        } }
     }
-    if (editarSaldo) FolhaSaldoDaConta(banco, ano) { editarSaldo = false }
+    Enquanto(editarSaldo) { FolhaSaldoDaConta(banco, ano) { editarSaldo = false } }
 }
 
 @Composable

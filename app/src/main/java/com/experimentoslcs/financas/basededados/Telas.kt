@@ -1,5 +1,8 @@
 package com.experimentoslcs.financas.basededados
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -85,9 +88,12 @@ fun TelaPrincipal(inicial: String = "form") {
         vista == "ind" && categoria != null -> "detalhe:$categoria"
         else -> vista
     }
+    val aba = if (editando != null) "lista" else if (vista.startsWith("cad:")) "ajustes" else vista
+    // As telas entram do lado em que estão na barra de baixo; as que ficam dentro de outra vêm da direita.
+    val lugar = ABAS.indexOfFirst { it.first == aba } * 2 + if (voltar != null) 1 else 0
     Column(Modifier.fillMaxSize().fechaTecladoAoTocarFora()) {
-        Cabecalho(titulo, voltar = voltar)
-        Box(Modifier.weight(1f)) {
+        Cabecalho(titulo, lugar = lugar, voltar = voltar)
+        Box(Modifier.weight(1f).deslizando(lugar, aoAbrir = true)) {
             TelaGuardada(guardadas, chave, ehAba = voltar == null) {
                 val e = editando
                 when {
@@ -101,7 +107,6 @@ fun TelaPrincipal(inicial: String = "form") {
                 }
             }
         }
-        val aba = if (editando != null) "lista" else if (vista.startsWith("cad:")) "ajustes" else vista
         Abas(aba) {
             editando = null
             categoria = null
@@ -119,29 +124,39 @@ private fun TelaGuardada(guardadas: SaveableStateHolder, chave: String, ehAba: B
     if (ehAba) guardadas.SaveableStateProvider(chave, conteudo) else conteudo()
 }
 
+private val ABAS = listOf(
+    Triple("form", "✏️", "Lançamentos"), Triple("ind", "📊", "Indicadores"),
+    Triple("lista", "📋", "Lista"), Triple("metas", "🎯", "Metas"), Triple("ajustes", "⚙️", "Ajustes")
+)
+
 /** Barra de abas fixa embaixo; a aba ativa fica na cor de destaque. */
 @Composable
 private fun Abas(ativa: String, aoEscolher: (String) -> Unit) {
     Column(Modifier.fillMaxWidth().background(Cartao)) {
         HorizontalDivider(color = Linha, thickness = 1.dp)
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)) {
-            listOf(
-                Triple("form", "✏️", "Lançamentos"), Triple("ind", "📊", "Indicadores"),
-                Triple("lista", "📋", "Lista"), Triple("metas", "🎯", "Metas"), Triple("ajustes", "⚙️", "Ajustes")
-            ).forEach { (chave, icone, rotulo) ->
+            ABAS.forEach { (chave, icone, rotulo) ->
                 val sel = chave == ativa
+                val forca by animateFloatAsState(if (sel) 1f else 0f, Ritmo.lugar(), label = "aba")
+                val tinta by animateColorAsState(if (sel) DestaqueTexto else Suave, Ritmo.cor(), label = "texto da aba")
                 Column(
                     Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(if (sel) Destaque.copy(alpha = 0.14f) else Color.Transparent)
+                        .background(Destaque.copy(alpha = 0.14f * forca))
                         .clickable { aoEscolher(chave) }
                         .padding(vertical = 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(icone, fontSize = 20.sp)
                     Text(
-                        rotulo, fontSize = 11.sp, letterSpacing = 0.sp, maxLines = 1, softWrap = false, color = if (sel) DestaqueTexto else Suave,
+                        icone, fontSize = 20.sp,
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = 1f + 0.12f * forca
+                            scaleY = scaleX
+                        }
+                    )
+                    Text(
+                        rotulo, fontSize = 11.sp, letterSpacing = 0.sp, maxLines = 1, softWrap = false, color = tinta,
                         fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
                         modifier = Modifier.padding(top = 2.dp)
                     )
@@ -202,29 +217,34 @@ fun TelaLista(mes: YearMonth, aoMudarMes: (YearMonth) -> Unit, aoEditar: (Lanc) 
         AvisoDoAno(banco, mes.year)
         NavegaMes(mes, aoMudarMes) { escolherMes = true }
         Spacer(Modifier.height(10.dp))
-        if (lista.isEmpty()) {
-            Text(
-                "Nada lançado neste mês.", color = Suave, textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 30.dp)
-            )
-        } else {
-            val n = lista.size
-            Text(
-                "$n ${if (n == 1) "lançamento" else "lançamentos"} · ${if (tipo == "investimento") "guardado" else "total"} " +
-                    "${Dinheiro.txt(lista.sumOf { if (it.movimento == "resgate") -it.valor else it.valor })} · toque para editar",
-                fontSize = 14.sp, color = Suave, modifier = Modifier.padding(start = 2.dp, end = 2.dp, bottom = 10.dp)
-            )
-            CartaoFaixa(corTipo(tipo), PaddingValues(0.dp)) {
-                lista.forEachIndexed { i, l ->
-                    if (i > 0) HorizontalDivider(color = Linha, thickness = 1.dp)
-                    LinhaLanc(l) { aoEditar(l) }
-                }
+        Column(Modifier.deslizando(mes).deslizando(TIPOS.indexOf(tipo))) { LancamentosDaLista(lista, tipo, aoEditar) }
+    }
+    Enquanto(escolherMes) { FolhaMes(mes, anosDoApp(), { escolherMes = false }, aoMudarMes) }
+}
+
+@Composable
+private fun LancamentosDaLista(lista: List<Lanc>, tipo: String, aoEditar: (Lanc) -> Unit) {
+    if (lista.isEmpty()) {
+        Text(
+            "Nada lançado neste mês.", color = Suave, textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 30.dp)
+        )
+    } else {
+        val n = lista.size
+        Text(
+            "$n ${if (n == 1) "lançamento" else "lançamentos"} · ${if (tipo == "investimento") "guardado" else "total"} " +
+                "${Dinheiro.txt(lista.sumOf { if (it.movimento == "resgate") -it.valor else it.valor })} · toque para editar",
+            fontSize = 14.sp, color = Suave, modifier = Modifier.padding(start = 2.dp, end = 2.dp, bottom = 10.dp)
+        )
+        CartaoFaixa(corTipo(tipo), PaddingValues(0.dp)) {
+            lista.forEachIndexed { i, l ->
+                if (i > 0) HorizontalDivider(color = Linha, thickness = 1.dp)
+                LinhaLanc(l) { aoEditar(l) }
             }
         }
     }
-    if (escolherMes) FolhaMes(mes, anosDoApp(), { escolherMes = false }, aoMudarMes)
 }
 
 @Composable

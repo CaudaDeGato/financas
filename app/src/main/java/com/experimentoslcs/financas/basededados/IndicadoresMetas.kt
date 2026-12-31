@@ -100,7 +100,7 @@ fun GanhosXGastos(mes: YearMonth, t: Totais, saldos: Saldos, cats: Map<Long, Cat
         Triple("Saldo", maxOf(0L, saldo), CorGanho)
     ).filter { it.second > 0 }
     val total = partes.sumOf { it.second }
-    Row(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp))) {
+    Row(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)).abrindo(partes.map { it.second })) {
         partes.forEach { (_, v, c) ->
             Box(Modifier.weight(v.toFloat()).fillMaxHeight().background(c))
         }
@@ -191,7 +191,7 @@ fun CustoFixoNoAno(porMes: List<Totais>) = Secao("Custo fixo no ano", "Gastos do
 private fun Linha(pontos: List<Pair<Int, Long>>, base: Color) {
     val c = base
     val fundo = Cartao
-    Canvas(Modifier.fillMaxWidth().height(96.dp)) {
+    Canvas(Modifier.fillMaxWidth().height(96.dp).abrindo(pontos)) {
         val maximo = maxOf(pontos.maxOf { it.second }, 1L)
         val minimo = minOf(pontos.minOf { it.second }, 0L)
         val margem = 6.dp.toPx()

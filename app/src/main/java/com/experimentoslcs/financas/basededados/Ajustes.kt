@@ -2,6 +2,8 @@
 
 package com.experimentoslcs.financas.basededados
 
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -92,6 +94,10 @@ fun TelaAjustes(abrirCadastro: (String) -> Unit) {
     val banco = App.banco ?: return
     val v = App.versao
     var arquivoRestaurar by remember { mutableStateOf<Uri?>(null) }
+    val trocarCores = LocalTrocaSuave.current
+    var pastaTrocada by remember { mutableIntStateOf(0) }
+    // A pasta é lida depois que a tela já abriu; até lá, valem os backups lidos da última vez.
+    LaunchedEffect(v, pastaTrocada) { Backup.atualizar(ctx) }
     var lembrete by remember { mutableStateOf(App.prefs(ctx).getBoolean("lembrete", true)) }
 
     var aberto by remember { mutableStateOf<ItemBackup?>(null) }
@@ -104,6 +110,8 @@ fun TelaAjustes(abrirCadastro: (String) -> Unit) {
         if (uri != null) {
             try {
                 aviso(ctx, App.escolherPasta(ctx, uri))
+                Backup.esquecer()
+                pastaTrocada++
             } catch (e: Exception) {
                 aviso(ctx, "Não deu certo: ${e.message}")
             }
@@ -113,17 +121,18 @@ fun TelaAjustes(abrirCadastro: (String) -> Unit) {
         if (uri != null) arquivoRestaurar = uri
     }
 
+    val rolagem = rememberScrollState()
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rolagem)
             .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 40.dp)
     ) {
         TituloGrupo("Tema")
         Seletor(
             listOf("claro" to "☀️ Claro", "escuro" to "🌙 Escuro", "amoled" to "⚫ AMOLED"),
             if (App.amoled) "amoled" else if (App.escuro) "escuro" else "claro", { Destaque }
-        ) { App.trocarTema(ctx, it) }
+        ) { t -> trocarCores { App.trocarTema(ctx, t) } }
         Spacer(Modifier.height(4.dp))
 
         TituloGrupo("Cor de destaque")
@@ -136,7 +145,7 @@ fun TelaAjustes(abrirCadastro: (String) -> Unit) {
                             Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(10.dp))
-                                .clickable { App.trocarDestaque(ctx, c) }
+                                .clickable { trocarCores { App.trocarDestaque(ctx, c) } }
                                 .padding(vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
@@ -220,7 +229,7 @@ fun TelaAjustes(abrirCadastro: (String) -> Unit) {
                 try {
                     val f = Backup.fazer(ctx)
                     App.mudou()
-                    Backup.compartilhar(ctx, f)
+                    Backup.compartilhar(ctx, f.uri, f.name)
                 } catch (e: Exception) {
                     aviso(ctx, "Não deu certo: ${e.message}")
                 }
@@ -235,12 +244,14 @@ fun TelaAjustes(abrirCadastro: (String) -> Unit) {
             }
         }
 
-        val backups = remember(v) { runCatching { Backup.listar(ctx) }.getOrDefault(emptyList()) }
-        TituloGrupo("Backups na pasta (${backups.size})")
+        val backups = Backup.lista
+        TituloGrupo("Backups na pasta" + if (backups == null) "" else " (${backups.size})")
         CartaoCfg {
-            if (backups.isEmpty()) Nota("Nenhum backup ainda.")
+            if (backups == null) Nota("Lendo a pasta…")
+            else if (backups.isEmpty()) Nota("Nenhum backup ainda.")
             else Nota("Toque num backup para restaurar, enviar ou excluir.")
-            backups.forEachIndexed { i, b ->
+            // Com a tela já rolada, a lista vem inteira, para voltar ao mesmo lugar.
+            backups?.take(aosPoucos(backups.size, tudo = rolagem.value > 0))?.forEachIndexed { i, b ->
                 if (i > 0) HorizontalDivider(color = Linha, thickness = 1.dp)
                 Row(
                     Modifier
@@ -285,22 +296,21 @@ fun TelaAjustes(abrirCadastro: (String) -> Unit) {
         )
     }
 
-    editarSaldo?.let { ano -> FolhaSaldoDaConta(banco, ano) { editarSaldo = null } }
-    if (mudarLiberacao) FolhaLiberacao(proximoAno()) { mudarLiberacao = false }
+    Enquanto(editarSaldo) { ano -> FolhaSaldoDaConta(banco, ano) { editarSaldo = null } }
+    Enquanto(mudarLiberacao) { FolhaLiberacao(proximoAno()) { mudarLiberacao = false } }
 
-    val b = aberto
-    if (b != null) {
+    Enquanto(aberto) { b ->
         Folha({ aberto = null }, "Backup de " + quando(b), (b.etiqueta?.let { "🏷️ $it · " } ?: "") + detalheBackup(b)) {
             Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 4.dp)) {
                 Botao("Restaurar este backup") {
                     aberto = null
-                    arquivoRestaurar = b.doc.uri
+                    arquivoRestaurar = b.uri
                 }
                 Spacer(Modifier.height(8.dp))
                 Botao("Enviar (Drive e outros)", estilo = Estilo.Claro) {
                     aberto = null
                     try {
-                        Backup.compartilhar(ctx, b.doc)
+                        Backup.compartilhar(ctx, b.uri, b.nome)
                     } catch (e: Exception) {
                         aviso(ctx, "Não deu certo: ${e.message}")
                     }
@@ -320,7 +330,7 @@ fun TelaAjustes(abrirCadastro: (String) -> Unit) {
             }
         }
     }
-    if (reset) {
+    Enquanto(reset) {
         var confirma by remember { mutableStateOf("") }
         Folha(
             { reset = false }, "Recomeçar tudo do zero?",
@@ -344,8 +354,7 @@ fun TelaAjustes(abrirCadastro: (String) -> Unit) {
             }
         }
     }
-    val et = etiquetando
-    if (et != null) {
+    Enquanto(etiquetando) { et ->
         var texto by remember(et) { mutableStateOf(et.etiqueta ?: "") }
         Folha({ etiquetando = null }, "Etiqueta do backup", "Backup de " + quando(et) + ". Deixe vazio para tirar a etiqueta.") {
             Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 4.dp)) {
@@ -356,7 +365,7 @@ fun TelaAjustes(abrirCadastro: (String) -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 Botao("Salvar etiqueta") {
                     etiquetando = null
-                    aviso(ctx, if (Backup.etiquetar(et, texto)) "Etiqueta salva." else "Não consegui mudar o nome do arquivo.")
+                    aviso(ctx, if (Backup.etiquetar(ctx, et, texto)) "Etiqueta salva." else "Não consegui mudar o nome do arquivo.")
                     App.mudou()
                 }
                 Spacer(Modifier.height(8.dp))
@@ -364,13 +373,12 @@ fun TelaAjustes(abrirCadastro: (String) -> Unit) {
             }
         }
     }
-    val x = excluir
-    if (x != null) {
+    Enquanto(excluir) { x ->
         Folha({ excluir = null }, "Excluir este backup?", "Backup de " + quando(x) + ". O arquivo é apagado da pasta Backups e não volta.") {
             Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 4.dp)) {
                 Botao("Excluir", cor = Vermelho) {
                     excluir = null
-                    aviso(ctx, if (Backup.excluir(x.doc)) "Backup excluído." else "Não consegui excluir.")
+                    aviso(ctx, if (Backup.excluir(ctx, x)) "Backup excluído." else "Não consegui excluir.")
                     App.mudou()
                 }
                 Spacer(Modifier.height(8.dp))
@@ -379,7 +387,7 @@ fun TelaAjustes(abrirCadastro: (String) -> Unit) {
         }
     }
 
-    arquivoRestaurar?.let { RestaurarBackup(it) { arquivoRestaurar = null } }
+    Enquanto(arquivoRestaurar) { RestaurarBackup(it) { arquivoRestaurar = null } }
 }
 
 /** Confirma antes de trocar o banco pelo do backup; se ele for de uma versão mais nova, só avisa. */
@@ -485,8 +493,7 @@ fun TelaCadastro(chave: String) {
         }
     }
 
-    val e = edicao
-    if (e != null) {
+    Enquanto(edicao) { e ->
         val usos = remember(e) { if (e.id == null) 0 else banco.usos(e.tabela, e.id) }
         val ligados = remember(e) { if (e.id == null || usos > 0) null else avisoAoApagar(banco.ligadosA(e.tabela, e.id)) }
         EditorItem(e, usos, ligados, aoFechar = { edicao = null }, aoSalvar = { nome, corNova, ativa ->
