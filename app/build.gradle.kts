@@ -16,7 +16,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.experimentoslcs.financas.basededados"
+        applicationId = "com.financas.simples"
         minSdk = 30
         targetSdk = 34
         versionCode = numero
