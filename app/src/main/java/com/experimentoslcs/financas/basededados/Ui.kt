@@ -549,7 +549,7 @@ fun Secao(titulo: String, sub: String? = null, conteudo: @Composable ColumnScope
         Text(titulo, fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = DestaqueTexto)
         if (sub != null) Text(sub, fontSize = 12.sp, color = Suave, modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(10.dp))
-        conteudo()
+        Lugar(titulo) { conteudo() }
     }
 }
 
@@ -593,7 +593,7 @@ fun Rosca(fatias: List<Fatia>, vazio: String, aoTocar: ((Fatia) -> Unit)? = null
     }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(contentAlignment = Alignment.Center) {
-            val anel = crescer(fatias)
+            val anel = crescer()
             Canvas(Modifier.size(144.dp).then(anel.modifier)) {
                 val grossura = 20.dp.toPx()
                 val lado = size.minDimension - grossura
@@ -637,10 +637,10 @@ fun Rosca(fatias: List<Fatia>, vazio: String, aoTocar: ((Fatia) -> Unit)? = null
     }
 }
 
-/** Barra de uma meta: quanto do teto já foi (ou quanto do mínimo já chegou). */
+/** Barra de uma meta: quanto do teto já foi (ou quanto do mínimo já chegou). [qual] separa as barras de uma mesma seção. */
 @Composable
-fun BarraMeta(fracao: Double, c: Color) = Box(
-    Modifier.fillMaxWidth().height(9.dp).clip(CircleShape).background(Neutro).enchendo(fracao, c)
+fun BarraMeta(fracao: Double, c: Color, qual: Any = "") = Box(
+    Modifier.fillMaxWidth().height(9.dp).clip(CircleShape).background(Neutro).enchendo(fracao, c, qual)
 )
 
 /** Parte que abre e fecha ao tocar, com a setinha das categorias. */

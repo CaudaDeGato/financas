@@ -71,7 +71,7 @@ fun TelaIndicadores(mes: YearMonth, aoMudarMes: (YearMonth) -> Unit, detalhe: Lo
     PaginaComAno(mes, aoMudarMes, mostrarAno = detalhe == null) {
         val d = detalhe
         if (d != null) {
-            DetalheCategoria(banco, mes, d, cats, formas)
+            Lugar("categoria/$d/$mes") { DetalheCategoria(banco, mes, d, cats, formas) }
         } else {
             Seletor(listOf("mes" to "Mês", "ano" to "Ano ${mes.year}"), aba, { Destaque }) { aba = it }
             Spacer(Modifier.height(12.dp))
@@ -80,9 +80,9 @@ fun TelaIndicadores(mes: YearMonth, aoMudarMes: (YearMonth) -> Unit, detalhe: Lo
                 if (aba == "mes") {
                     NavegaMes(mes, aoMudarMes) { escolherMes = true }
                     Spacer(Modifier.height(12.dp))
-                    Column(Modifier.deslizando(mes)) { AbaMes(banco, mes, cats, formas) { aoDetalhe(it) } }
+                    Column(Modifier.deslizando(mes)) { Lugar("indicadores/$mes") { AbaMes(banco, mes, cats, formas) { aoDetalhe(it) } } }
                 } else {
-                    Column(Modifier.deslizando(mes.year)) { AbaAno(banco, cats, mes.year) }
+                    Column(Modifier.deslizando(mes.year)) { Lugar("indicadores/${mes.year}") { AbaAno(banco, cats, mes.year) } }
                 }
             }
         }
@@ -376,7 +376,7 @@ private fun DetalheCategoria(
         ).forEach { (nome, ls, c) ->
             val valor = ls.sumOf { it.valor }
             LinhaLegenda(nome, c, valor, total)
-            BarraMeta(valor.toDouble() / total, c)
+            BarraMeta(valor.toDouble() / total, c, nome)
             Spacer(Modifier.height(6.dp))
         }
     }
@@ -442,7 +442,7 @@ private fun AbaAno(banco: Banco, cats: Map<Long, Categoria>, qual: Int) {
             return@Secao
         }
         val maximo = maxOf(rec.max(), gas.max(), 1L)
-        val barras = crescer(rec.asList() + gas.asList())
+        val barras = crescer()
         Canvas(
             Modifier
                 .fillMaxWidth()
@@ -512,7 +512,7 @@ private fun CategoriasNoAno(gastos: List<Lanc>, cats: Map<Long, Categoria>) {
         Spacer(Modifier.height(12.dp))
         if (modo == "mapa") MapaDeCalor(ordem.map { it.key }, porMes, { cats[it]?.nome ?: "Sem categoria" }, corDe, sel) { sel = if (sel == it) null else it }
         else {
-            val barras = crescer(porMes.asList())
+            val barras = crescer()
             // Categoria escolhida em cor cheia; as outras quase somem.
             val apagada by animateFloatAsState(if (sel == null) 1f else 0.18f, Ritmo.cor(), label = "apagada")
             Canvas(
@@ -601,7 +601,7 @@ private fun Duas(rotA: String, a: Long, corA: Color, rotB: String, b: Long, corB
             .fillMaxWidth()
             .height(14.dp)
             .clip(RoundedCornerShape(7.dp))
-            .abrindo(a to b)
+            .abrindo()
     ) {
         if (a > 0) Box(
             Modifier

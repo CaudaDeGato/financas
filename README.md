@@ -42,6 +42,8 @@ Indicadores. Mês: resumo, metas, Fique de olho (vs. mês anterior), categorias 
 
 Nos Ajustes, interruptores ocultam seis itens dos Indicadores (saldo em 01/01, em janeiro e no resumo do ano, média por dia, maior gasto, fonte principal, renda livre e comida paga pelos Benefícios). A escolha fica no celular (`ItemIndicador`, em `Comum.kt`), fora do banco e dos backups, e não muda nenhuma conta.
 
+Os gráficos e as barras só se animam na primeira vez em que aparecem desde que o app abriu (cada mês conta como um lugar novo; `Vistos` e `Lugar`, em `Animacoes.kt`). Outro interruptor dos Ajustes desliga todas as animações (`Velocidade`, ligada às telas em `Aplicativo.kt`).
+
 ## Anos
 O app começa em 2027. O ano seguinte fica escondido até o mês de liberação: dezembro do ano anterior, ou outro mês dele escolhido nos Ajustes. Daí em diante aparece o botão de ano (2027 | 2028), com um aviso do que configurar. O ano novo começa sem metas; dois botões copiam as do ano anterior (só o valor de todo mês) ou começam do zero. As regras estão em `Anos.kt` e a tela em `AnoNovo.kt`; a liberação e o aviso dispensado ficam no celular, fora do banco e dos backups. Nos testes, `relogio` troca o dia de hoje.
 

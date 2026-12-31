@@ -180,6 +180,17 @@ fun TelaAjustes(abrirCadastro: (String) -> Unit) {
             }
         }
 
+        TituloGrupo("Animações")
+        CartaoCfg {
+            Row(Modifier.fillMaxWidth().clickable { App.trocarAnimar(ctx, !App.animar) }, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Animações do app", fontSize = 15.sp)
+                    Text("Desligadas, tudo muda na hora", fontSize = 12.sp, color = Suave)
+                }
+                Interruptor(App.animar) { App.trocarAnimar(ctx, it) }
+            }
+        }
+
         TituloGrupo("Cadastros")
         listOf("catGasto", "catGanho", "formas").forEach { chave ->
             Botao(tituloCadastro(chave), Modifier.padding(bottom = 8.dp), Estilo.Claro, aEsquerda = true) { abrirCadastro(chave) }

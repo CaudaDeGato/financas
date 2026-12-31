@@ -100,7 +100,7 @@ fun GanhosXGastos(mes: YearMonth, t: Totais, saldos: Saldos, cats: Map<Long, Cat
         Triple("Saldo", maxOf(0L, saldo), CorGanho)
     ).filter { it.second > 0 }
     val total = partes.sumOf { it.second }
-    Row(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)).abrindo(partes.map { it.second })) {
+    Row(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)).abrindo()) {
         partes.forEach { (_, v, c) ->
             Box(Modifier.weight(v.toFloat()).fillMaxHeight().background(c))
         }
@@ -188,10 +188,10 @@ fun CustoFixoNoAno(porMes: List<Totais>) = Secao("Custo fixo no ano", "Gastos do
 
 /** Linha com um ponto por mês, alinhada às iniciais dos 12 meses. */
 @Composable
-private fun Linha(pontos: List<Pair<Int, Long>>, base: Color) {
+private fun Linha(pontos: List<Pair<Int, Long>>, base: Color, qual: Any = "") {
     val c = base
     val fundo = Cartao
-    Canvas(Modifier.fillMaxWidth().height(96.dp).abrindo(pontos)) {
+    Canvas(Modifier.fillMaxWidth().height(96.dp).abrindo(qual)) {
         val maximo = maxOf(pontos.maxOf { it.second }, 1L)
         val minimo = minOf(pontos.minOf { it.second }, 0L)
         val margem = 6.dp.toPx()
@@ -294,7 +294,7 @@ fun CaixinhasNoAno(r: ResumoCaixinhas, ano: Int) = Secao(
             fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp)
         )
         Spacer(Modifier.height(8.dp))
-        Linha((1..ate.monthValue).map { m -> m - 1 to s.saldo(YearMonth.of(ano, m)) }, CorInvestimento)
+        Linha((1..ate.monthValue).map { m -> m - 1 to s.saldo(YearMonth.of(ano, m)) }, CorInvestimento, "linha ${s.x.id}")
         RotulosMeses()
         if (corrente && s.alvo != null) AlvoDaCaixinha(s)
         if (corrente) s.previsao()?.let { Text(it, fontSize = 12.sp, color = Suave) }

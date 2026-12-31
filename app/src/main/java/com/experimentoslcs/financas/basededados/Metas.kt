@@ -42,7 +42,7 @@ fun TelaMetas(mes: YearMonth, aoMudarMes: (YearMonth) -> Unit) {
     PaginaComAno(mes, aoMudarMes, mostrarAno = parte == "metas") {
         Seletor(listOf("metas" to "🎯 Metas", "caixinhas" to "🐷 Cofrinhos"), parte, { Destaque }) { parte = it }
         Spacer(Modifier.height(12.dp))
-        Column(Modifier.deslizando(if (parte == "metas") 0 else 1)) { if (parte == "metas") ParteMetas(banco, mes, aoMudarMes) else ParteCaixinhas(banco) }
+        Column(Modifier.deslizando(if (parte == "metas") 0 else 1)) { if (parte == "metas") Lugar("metas/$mes") { ParteMetas(banco, mes, aoMudarMes) } else Lugar("caixinhas") { ParteCaixinhas(banco) } }
     }
 }
 
@@ -70,7 +70,7 @@ fun ConteudoMeta(m: LinhaMeta, modifier: Modifier = Modifier) {
             )
         }
         Spacer(Modifier.height(6.dp))
-        BarraMeta(m.fracao, corEstado(m.estado))
+        BarraMeta(m.fracao, corEstado(m.estado), m.meta.id)
         Spacer(Modifier.height(4.dp))
         if (m.alvo != null && !m.vezes) Text("${Dinheiro.txt(m.usado)} de ${Dinheiro.txt(m.alvo)}", fontSize = 13.sp)
         val detalhes = listOfNotNull(
@@ -421,7 +421,7 @@ fun AlvoDaCaixinha(s: SaldoCaixinha) {
     }
     val fracao = maxOf(0L, s.atual).toDouble() / alvo
     Spacer(Modifier.height(8.dp))
-    BarraMeta(fracao, CorInvestimento)
+    BarraMeta(fracao, CorInvestimento, "alvo ${s.x.id}")
     Spacer(Modifier.height(4.dp))
     Text("${pct(fracao)} de ${Dinheiro.txt(alvo)}", fontSize = 13.sp)
     s.textoDoAlvo()?.let { Text(it, fontSize = 13.sp, color = if (s.atingiu) VerdeBom else Suave) }
