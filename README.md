@@ -20,6 +20,8 @@ O GitHub Actions (`.github/workflows/apk.yml`) testa e compila cada PR, e public
 - a chave de assinatura, que fica só nos segredos do repositório (`KEYSTORE_B64` e `KEYSTORE_SENHA`), nunca no código;
 - o `versionCode` sempre crescente (1000 + nº da compilação).
 
+Os dois apps têm sempre o **mesmo número de versão**, desde a 1.0.15. Ao publicar um, publicar também o outro; se nele nada mudou, basta rodar o workflow na `main` (Actions › Run workflow), que sobe a versão com o mesmo código.
+
 ## Banco (`financas.db`)
 | Tabela | Colunas principais |
 |---|---|
