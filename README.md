@@ -1,12 +1,12 @@
 # Finanças
 
 App Android nativo (Kotlin + Jetpack Compose) com banco **SQLite** guardado numa pasta comum do celular
-escolhida pelo usuário (sugestão `Documentos/Finanças`). O app só tem permissão para essa pasta (seletor do Android, sem
+escolhida pelo usuário (sugestão `Documentos/Finanças`). O app só tem permissão para essa pasta e para a de backups (seletor do Android, sem
 "acesso a todos os arquivos"); como o Android não entrega um arquivo de verdade, o SQLite trabalha numa cópia interna que é
 regravada no `financas.db` da pasta a cada mudança, e recarregada se o arquivo da pasta for trocado por fora.
 
 - **Baixar o APK:** https://github.com/CaudaDeGato/financas/releases/latest (tocar no arquivo `financas-1.0.X.apk`)
-- Backups: subpasta `Backups` da pasta do app, `financas-AAAA-MM-DD-HHMMSS.db` (cópia via `VACUUM INTO`). Ajustes lista os backups com data e hora e permite restaurar, enviar e excluir.
+- Backups: pasta própria, escolhida pelo usuário, fora da pasta do app e trocável em Ajustes (sugestão `Documentos/Backups Finanças`). Os da antiga subpasta `Backups` são movidos para ela: o app copia todos, confere e só então apaga. Nome: `financas-AAAA-MM-DD-HHMMSS.db` (cópia via `VACUUM INTO`). Ajustes lista os backups com data e hora e permite restaurar, enviar e excluir.
 
 ## O outro app: Finanças M3
 O [Finanças M3](https://github.com/CaudaDeGato/financas-m3) tem as **mesmas funcionalidades**, com interface em Material 3 Expressive. São dois apps independentes, que podem ficar instalados juntos. `Banco.kt`, `Contas.kt` e `Comum.kt` são iguais nos dois, salvo o nome do arquivo do banco, comentários e a palavra cofrinho; ao mudar uma conta aqui, mudar lá também. Na tela, o Finanças diz "cofrinho" e o M3 diz "caixinha"; tabelas e código usam caixinha nos dois.
@@ -16,7 +16,7 @@ O banco está na versão 7 nos dois (atualize os dois apps antes de trocar backu
 ## Versões
 O GitHub Actions (`.github/workflows/apk.yml`) testa e compila cada PR, e publica `v1.0.X` em Releases a cada mudança de código na `main`. Para o APK instalar por cima do anterior sem perder dados, não mudar:
 
-- o nome interno (`applicationId`);
+- o nome interno (`applicationId`), `com.financas.simples` desde a 1.0.13;
 - a chave de assinatura, que fica só nos segredos do repositório (`KEYSTORE_B64` e `KEYSTORE_SENHA`), nunca no código;
 - o `versionCode` sempre crescente (1000 + nº da compilação).
 

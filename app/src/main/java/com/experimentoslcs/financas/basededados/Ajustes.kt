@@ -117,6 +117,16 @@ fun TelaAjustes(abrirCadastro: (String) -> Unit) {
             }
         }
     }
+    val trocarBackups = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            try {
+                aviso(ctx, Backup.escolherPasta(ctx, uri))
+            } catch (e: Exception) {
+                aviso(ctx, "Não deu certo: ${e.message}")
+            }
+            pastaTrocada++
+        }
+    }
     val escolherBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) arquivoRestaurar = uri
     }
@@ -215,7 +225,6 @@ fun TelaAjustes(abrirCadastro: (String) -> Unit) {
                 else "Último backup: " + Instant.ofEpochMilli(ultimo).atZone(ZoneId.systemDefault()).toLocalDate().format(FmtData),
                 fontSize = 16.sp, fontWeight = FontWeight.Medium
             )
-            Nota("Os backups ficam na subpasta Backups, dentro da pasta do app.")
             Botao("Fazer backup agora") {
                 try {
                     val f = Backup.fazer(ctx)
@@ -242,6 +251,13 @@ fun TelaAjustes(abrirCadastro: (String) -> Unit) {
                     App.prefs(ctx).edit().putBoolean("lembrete", it).apply()
                 }
             }
+        }
+
+        TituloGrupo("Pasta de backups")
+        CartaoCfg {
+            Text(remember(pastaTrocada) { App.nomePasta(ctx, Backup.arvore(ctx)) }, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Nota("Separada da pasta do app. Ao trocar, os backups já feitos continuam na pasta anterior.")
+            Botao("Trocar a pasta de backups", estilo = Estilo.Claro) { trocarBackups.launch(App.inicioSeletor) }
         }
 
         val backups = Backup.lista
@@ -273,12 +289,12 @@ fun TelaAjustes(abrirCadastro: (String) -> Unit) {
         TituloGrupo("Pasta do app")
         CartaoCfg {
             Text(App.nomePasta(ctx), fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            Nota("O app só acessa esta pasta. Nela ficam o financas.db (o banco em uso) e a subpasta Backups. Dá para ver e copiar tudo pelo app Arquivos.")
+            Nota("Nela fica o financas.db (o banco em uso). O app só acessa esta pasta e a de backups. Dá para ver e copiar tudo pelo app Arquivos.")
             Botao("Trocar de pasta", estilo = Estilo.Claro) { trocar.launch(App.inicioSeletor) }
         }
         TituloGrupo("Recomeçar do zero")
         CartaoCfg {
-            Nota("Apaga todos os lançamentos, metas e cofrinhos e volta os cadastros ao início. Antes, o app guarda um backup marcado como \"Cópia antes do reset\". A pasta Backups nunca é apagada.")
+            Nota("Apaga todos os lançamentos, metas e cofrinhos e volta os cadastros ao início. Antes, o app guarda um backup marcado como \"Cópia antes do reset\". A pasta de backups nunca é apagada.")
             Botao("⚠️ RESET", cor = Vermelho) { reset = true }
         }
         val versaoApp = remember {
@@ -334,7 +350,7 @@ fun TelaAjustes(abrirCadastro: (String) -> Unit) {
         var confirma by remember { mutableStateOf("") }
         Folha(
             { reset = false }, "Recomeçar tudo do zero?",
-            "Todos os lançamentos, metas e cofrinhos serão apagados e os cadastros voltam ao início. Antes, o app faz um backup, marcado como \"Cópia antes do reset\", na pasta Backups (que nunca é apagada). Para confirmar, escreva RESET abaixo."
+            "Todos os lançamentos, metas e cofrinhos serão apagados e os cadastros voltam ao início. Antes, o app faz um backup, marcado como \"Cópia antes do reset\", na pasta de backups (que nunca é apagada). Para confirmar, escreva RESET abaixo."
         ) {
             Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 4.dp)) {
                 Campo("Escreva RESET", ultimo = true) {
@@ -399,7 +415,7 @@ fun RestaurarBackup(uri: Uri, aoFechar: () -> Unit) {
         Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 4.dp)) { Botao("Entendi", aoTocar = aoFechar) }
     } else Folha(
         aoFechar, "Restaurar este backup?",
-        "Todos os dados atuais serão trocados pelos do backup escolhido. Antes, o app guarda uma cópia do banco atual em Backups."
+        "Todos os dados atuais serão trocados pelos do backup escolhido. Antes, o app guarda uma cópia do banco atual na pasta de backups."
     ) {
         Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 4.dp)) {
             Botao("Restaurar", cor = Vermelho) {

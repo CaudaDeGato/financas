@@ -77,20 +77,24 @@ class MainActivity : ComponentActivity() {
 fun Raiz() {
     val ctx = LocalContext.current
     var estado by remember { mutableStateOf<String?>("carregando") }
+    var temBackups by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         estado = try {
             App.carregar(ctx)
         } catch (e: Exception) {
             "erro:" + e.message
         }
-        if (estado == null) {
+        temBackups = Backup.temPasta(ctx)
+    }
+    // Com as duas pastas prontas: backup do dia e lista de backups pronta para os Ajustes.
+    LaunchedEffect(estado, temBackups) {
+        if (estado == null && temBackups) {
             runCatching { Backup.automaticoDoDia(ctx) }
-            // Já deixa a lista de backups pronta para os Ajustes.
             Backup.atualizar(ctx)
         }
     }
     when {
-        App.banco != null && estado == null -> TelaPrincipal()
+        App.banco != null && estado == null -> if (temBackups) TelaPrincipal() else TelaPastaBackups { temBackups = true }
         estado == "carregando" -> Column(Modifier.fillMaxSize()) { Cabecalho("Finanças") }
         else -> TelaPasta(estado) { estado = null }
     }
@@ -111,7 +115,7 @@ private fun Pagina(titulo: String, conteudo: @Composable () -> Unit) {
     }
 }
 
-/** Escolha da pasta (1ª vez, ou quando o app perdeu o acesso). O app só acessa essa pasta. */
+/** Escolha da pasta (1ª vez, ou quando o app perdeu o acesso). O app só acessa essa e a de backups. */
 @Composable
 fun TelaPasta(motivo: String?, aoPronto: () -> Unit) {
     val ctx = LocalContext.current
@@ -133,8 +137,8 @@ fun TelaPasta(motivo: String?, aoPronto: () -> Unit) {
         }
         CartaoCfg {
             Text(
-                "O app guarda tudo numa pasta do celular que você escolhe, e só tem acesso a ela. Dentro dela ficam o arquivo " +
-                    "financas.db (o banco em uso) e a subpasta Backups.",
+                "O app guarda o banco numa pasta do celular que você escolhe. Dentro dela fica o arquivo " +
+                    "financas.db (o banco em uso). Em seguida, você escolhe outra pasta para os backups.",
                 fontSize = 16.sp
             )
             Text(
@@ -144,5 +148,37 @@ fun TelaPasta(motivo: String?, aoPronto: () -> Unit) {
             )
         }
         Botao("Escolher a pasta") { escolher.launch(App.inicioSeletor) }
+    }
+}
+
+/** Escolha da pasta de backups (1ª vez, ou quando o app perdeu o acesso). Fica fora da pasta do app. */
+@Composable
+fun TelaPastaBackups(aoPronto: () -> Unit) {
+    val ctx = LocalContext.current
+    val perdeu = remember { Backup.arvore(ctx) }
+    val escolher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            try {
+                aviso(ctx, Backup.escolherPasta(ctx, uri))
+                aoPronto()
+            } catch (e: Exception) {
+                aviso(ctx, "Não deu certo: ${e.message}")
+            }
+        }
+    }
+    Pagina("Onde guardar os backups?") {
+        if (perdeu != null) AvisoAmarelo("O app perdeu o acesso à pasta ${App.nomePasta(ctx, perdeu)}. Escolha a pasta de novo.")
+        CartaoCfg {
+            Text(
+                "Os backups ficam numa pasta só deles, fora da pasta do app (${App.nomePasta(ctx)}). Dá para trocar depois em Ajustes.",
+                fontSize = 16.sp
+            )
+            Text(
+                "Sugestão: em Documentos, crie uma pasta Backups Finanças e escolha ela. Se a pasta do app tiver a subpasta " +
+                    "Backups, os backups dela são movidos para a pasta nova.",
+                fontSize = 14.sp, color = Suave
+            )
+        }
+        Botao("Escolher a pasta de backups") { escolher.launch(App.inicioSeletor) }
     }
 }

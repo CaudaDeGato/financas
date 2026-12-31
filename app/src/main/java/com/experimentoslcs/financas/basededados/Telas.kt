@@ -194,7 +194,7 @@ fun AvisoBackup() {
         try {
             val f = Backup.fazer(ctx)
             App.mudou()
-            aviso(ctx, "Backup salvo em Backups: ${f.name}")
+            aviso(ctx, "Backup salvo: ${f.name}")
         } catch (e: Exception) {
             aviso(ctx, "Backup falhou: ${e.message}")
         }
