@@ -5,11 +5,11 @@ escolhida pelo usuário (sugestão `Documentos/Finanças`). O app só tem permis
 "acesso a todos os arquivos"); como o Android não entrega um arquivo de verdade, o SQLite trabalha numa cópia interna que é
 regravada no `financas.db` da pasta a cada mudança, e recarregada se o arquivo da pasta for trocado por fora.
 
-- **Baixar o APK:** https://github.com/CaudaDeGato/financas-app/releases/latest (tocar no arquivo `financas-1.0.X.apk`)
+- **Baixar o APK:** https://github.com/CaudaDeGato/financas/releases/latest (tocar no arquivo `financas-1.0.X.apk`)
 - Backups: subpasta `Backups` da pasta do app, `financas-AAAA-MM-DD-HHMMSS.db` (cópia via `VACUUM INTO`). Ajustes lista os backups com data e hora e permite restaurar, enviar e excluir.
 
 ## O outro app: Finanças M3
-O [Finanças M3](https://github.com/CaudaDeGato/financas-m3-app) tem as **mesmas funcionalidades**, com interface em Material 3 Expressive. São dois apps independentes, que podem ficar instalados juntos. `Banco.kt`, `Contas.kt` e `Comum.kt` são iguais nos dois, salvo o nome do arquivo do banco, comentários e a palavra cofrinho; ao mudar uma conta aqui, mudar lá também. Na tela, o Finanças diz "cofrinho" e o M3 diz "caixinha"; tabelas e código usam caixinha nos dois.
+O [Finanças M3](https://github.com/CaudaDeGato/financas-m3) tem as **mesmas funcionalidades**, com interface em Material 3 Expressive. São dois apps independentes, que podem ficar instalados juntos. `Banco.kt`, `Contas.kt` e `Comum.kt` são iguais nos dois, salvo o nome do arquivo do banco, comentários e a palavra cofrinho; ao mudar uma conta aqui, mudar lá também. Na tela, o Finanças diz "cofrinho" e o M3 diz "caixinha"; tabelas e código usam caixinha nos dois.
 
 O banco está na versão 7 nos dois (atualize os dois apps antes de trocar backups), então o backup de um pode ser restaurado no outro.
 
